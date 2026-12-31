@@ -23,6 +23,10 @@ const q = Object.fromEntries(a.searchParams);
 assert.deepEqual(q, { client_id: 'pk_test', redirect_uri: 'https://me.example/frost/tone3000_callback.html', response_type: 'code', code_challenge: challenge,
   code_challenge_method: 'S256', state: 's1', prompt: 'select_tone', format: 'nam', architecture: '2', menubar: 'true', preview: 'true' });
 assert.equal(new URL(T.authorizeUrl({ clientId: 'x', redirectUri: 'r', challenge: 'c', state: 's', kind: 'cabs' })).searchParams.get('format'), 'ir');
+const auth=new URL(T.authorizeUrl({clientId:'pk',redirectUri:'r',challenge:'c',state:'s',kind:'amps',flow:'auth'}));
+assert.deepEqual(Object.fromEntries(auth.searchParams),{client_id:'pk',redirect_uri:'r',response_type:'code',code_challenge:'c',code_challenge_method:'S256',state:'s',menubar:'true'});
+assert.deepEqual(T.filterDisplayedTones([{title:'Marshall Plexi',user:{username:'fixture'}},{title:'Fender'}],'marshall fixture').map(x=>x.title),['Marshall Plexi']);
+assert.equal(T.filterDisplayedTones([{title:'Marshall'}],'jazz').length,0);
 assert.deepEqual(T.parseCallback('?code=abc&state=s1&tone_id=42'), { code: 'abc', state: 's1', toneId: '42', canceled: false, error: null });
 assert.equal(T.parseCallback('?canceled=true&state=s1').canceled, true);
 assert.equal(T.CLIENT_ID, '', 'no client id is shipped: the site owner registers the app');
@@ -77,6 +81,7 @@ await T.download({ model: { model_url: 'https://cdn.tone3000.com/u3.nam' }, toke
 assert.equal(calls.at(-1).url, 'http://127.0.0.1:8787/fetch?url=https%3A%2F%2Fcdn.tone3000.com%2Fu3.nam');
 await assert.rejects(T.exchangeCode({ code: 'x', verifier, redirectUri: 'r', fetchFn: async () => ({ ok: false, status: 400 }) }), /refused/);
 await assert.rejects(T.download({ model: { model_url: 'https://www.tone3000.com/nope' }, token, fetchFn: fake }), /404/);
+await assert.rejects(T.download({model:{model_url:'https://www.tone3000.com/expired'},token,fetchFn:async()=>({ok:false,status:401})}),e=>e.status===401 && /Sign in again/.test(e.message));
 // Personal publishable key is separate from a secret. Never store an OAuth access token.
 let mem = new Map(), storage = {getItem:k=>mem.get(k), setItem:(k,v)=>mem.set(k,v), removeItem:k=>mem.delete(k)};
 assert.equal(T.clientId(storage),'');
@@ -153,7 +158,7 @@ const {openToneBrowser}=await import(new URL(`tone3000_browser.js?v=${version}`,
 const original={};
 for(const key of ['document','window','location','localStorage','fetch'])original[key]=Object.getOwnPropertyDescriptor(globalThis,key);
 const replace=(k,v)=>Object.defineProperty(globalThis,k,{configurable:true,writable:true,value:v});
-const pending=[], requested=[];
+const pending=[], requested=[]; let popups=0;
 let modal;
 try {
   const body=new ModalNode('body');
@@ -161,7 +166,7 @@ try {
   popup=popupFixture((args,pop,host,listeners)=>{
     listeners.get('message')({origin:host.location.origin,source:pop,data:{tone3000:'?state='+args.get('state')+'&code=ok'}});
   });
-  replace('window',{...popup.host,open:popup.open});
+  replace('window',{...popup.host,open:()=>{popups++;return popup.open();}});
   replace('location',popup.host.location);
   replace('localStorage',{getItem:k=>k===T.CLIENT_KEY?'t3k_pub_test_app_123':null});
   replace('fetch',async url=>{
@@ -176,7 +181,16 @@ try {
   modal=openToneBrowser({kind:'amps',importFile:async()=>true});
   const find=label=>modal.querySelectorAll('button').find(b=>b.textContent===label);
   const tabs=['Favorites','Created','Downloaded','Trending','Latest'];
-  find('Browse TONE3000').onclick();
+  assert.equal(popups,0,'show in-app browser before launching any sign-in');
+  assert.equal(find('Trending').attributes.get('aria-pressed'),'true');
+  assert.equal(find('Sign in to TONE3000').hidden,false);
+  find('Sign in to TONE3000').onclick();
+  await until(()=>pending.length===1);
+  assert.equal(popup.calls[0].get('prompt'),null,'sign-in must not open a catalog picker');
+  assert.deepEqual(requested,[['trending',0]]);
+  pending.shift()();
+  await until(()=>!find('Trending').disabled);
+  find('Favorites').onclick();
   await until(()=>pending.length===1);
   assert.ok(tabs.every(t=>find(t).disabled),'recreated tabs must stay disabled during initial fetch');
   find('Created').onclick(); // synthetic click also cannot change the section
@@ -189,7 +203,7 @@ try {
   find('Downloaded').onclick();
   pending.shift()();
   await until(()=>!find('Favorites').disabled);
-  assert.deepEqual(requested,[['favorited',1],['favorited',2]]);
+  assert.deepEqual(requested,[['trending',0],['favorited',1],['favorited',2]]);
   find('Created').onclick();
   await until(()=>pending.length===1);
   assert.equal(find('Created').attributes.get('aria-pressed'),'true');
@@ -200,7 +214,20 @@ try {
   await until(()=>pending.length===1);
   pending.shift()();
   await until(()=>!find('Created').disabled);
-  assert.deepEqual(requested,[['favorited',1],['favorited',2],['created',1],['created',2]]);
+  assert.deepEqual(requested,[['trending',0],['favorited',1],['favorited',2],['created',1],['created',2]]);
+  modal.close();
+  modal=openToneBrowser({kind:'cabs',importFile:async()=>true});
+  await until(()=>pending.length===1);
+  assert.equal(popups,1,'opening a second browser must reuse the in-tab session');
+  assert.equal(find('Trending').attributes.get('aria-pressed'),'true');
+  pending.shift()();
+  await until(()=>!find('Trending').disabled);
+  find('Sign out of Frost').onclick();
+  assert.equal(find('Sign in to TONE3000').hidden,false);
+  modal.close();
+  modal=openToneBrowser({kind:'amps',importFile:async()=>true});
+  assert.equal(popups,1,'reopen after sign-out does not initiate OAuth automatically');
+  assert.equal(find('Sign in to TONE3000').hidden,false);
   console.log('TONE3000 modal tab locking and correct pagination during delayed requests passed');
 }finally{
   modal?.close();

@@ -43,9 +43,11 @@ export async function pkcePair(c = globalThis.crypto) {
   return { verifier, challenge };
 }
 /** TONE3000's authorize URL for picking one tone. kind 'amps': NAM captures; 'cabs': IRs. */
-export function authorizeUrl({ clientId, redirectUri, challenge, state, kind }) {
+export function authorizeUrl({ clientId, redirectUri, challenge, state, kind, flow = 'select' }) {
   const q = new URLSearchParams({ client_id: clientId, redirect_uri: redirectUri, response_type: 'code', code_challenge: challenge,
-    code_challenge_method: 'S256', state, prompt: 'select_tone' });
+    code_challenge_method: 'S256', state });
+  if (flow === 'auth') { q.set('menubar','true'); return `${API}/oauth/authorize?${q}`; }
+  q.set('prompt','select_tone');
   if (kind === 'cabs') { q.set('format', 'ir'); q.set('gears','cab'); } else if (kind === 'amps') { q.set('format', 'nam'); q.set('architecture', '2'); }
   q.set('menubar', 'true'); q.set('preview', 'true');
   return `${API}/oauth/authorize?${q}`;
@@ -70,7 +72,7 @@ export async function exchangeCode({ code, verifier, redirectUri, clientId = CLI
 }
 async function getJson(url, token, fetchFn, signal) {
   const r = await fetchFn(url, { headers: { Authorization: `Bearer ${token}` }, signal });
-  if (!r.ok) { const e = new Error(r.status === 401 ? 'Your TONE3000 session expired. Browse again to sign in.' : r.status === 429 ? 'TONE3000 is limiting requests. Try again in a moment.' : `TONE3000 answered ${r.status}.`); e.status = r.status; throw e; }
+  if (!r.ok) { const e = new Error(r.status === 401 ? 'Your TONE3000 session expired. Sign in again.' : r.status === 429 ? 'TONE3000 is limiting requests. Try again in a moment.' : `TONE3000 answered ${r.status}.`); e.status = r.status; throw e; }
   return r.json();
 }
 // Use the documented bounded library endpoints. Full-catalog search is handled by Select OAuth.
@@ -85,6 +87,14 @@ export async function libraryTones({ section, kind, page = 1, query = '', token,
   const list = await getJson(`${base}/tones/${section}${q.size ? '?' + q : ''}`, token, fetchFn, signal);
   const data = Array.isArray(list?.data) ? list.data : [];
   return { tones: data.filter(t => toneMatches(t,kind)), more: !bounded && Number(list?.total_pages) > page };
+}
+export function filterDisplayedTones(tones, query) {
+  const words=String(query || '').trim().toLowerCase().split(/\s+/).filter(Boolean);
+  if(!words.length) return tones;
+  return tones.filter(t=>{
+    const text=[t.title,t.gear,t.format,t.user?.username,t.creator?.username,t.description].filter(Boolean).join(' ').toLowerCase();
+    return words.every(word=>text.includes(word));
+  });
 }
 export function toneMatches(tone,kind) {
   return kind === 'cabs' ? tone?.format === 'ir' && (tone.gear == null || tone.gear === 'cab') : tone?.format === 'nam' && (tone.a2_models_count == null || tone.a2_models_count > 0);
@@ -126,7 +136,7 @@ export async function download({ model, token, relay = '', fetchFn = fetch, sign
   if (relay && !/^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/.test(relay)) throw new Error('Invalid local relay.');
   const url = relay ? `${relay}/fetch?url=${encodeURIComponent(source)}` : source;
   const r = await fetchFn(url, { headers: { Authorization: `Bearer ${token}` }, signal, cache: 'no-store' });
-  if (!r.ok) throw new Error(`TONE3000 download failed (${r.status}).`);
+  if (!r.ok) { const e=new Error(r.status===401?'Your TONE3000 session expired. Sign in again.':`TONE3000 download failed (${r.status}).`); e.status=r.status; throw e; }
   if (Number(r.headers?.get?.('content-length')) > MAX_MODEL_BYTES) throw new Error('The selected file is too large.');
   if (r.body?.getReader) {
     const reader = r.body.getReader(), chunks = []; let total = 0;
