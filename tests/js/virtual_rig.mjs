@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
-import { virtualRigArt, rigGraphic, virtualRig, paintRigValue, paintRigOn, rigStyle, ampProfile, cabProfile, virtualCabArt, patchCable, rigType, fitRigLabel, captureProfile, AMP_VISUAL_CATALOG, virtualNamArt } from '../../web/virtual_rig.js';
+import { virtualRigArt, rigGraphic, virtualRig, paintRigValue, paintRigBands, paintRigOn, rigStyle, ampProfile, cabProfile, virtualCabArt, patchCable, rigType, fitRigLabel, captureProfile, AMP_VISUAL_CATALOG, virtualNamArt, rigPanelProfile, rigFinish } from '../../web/virtual_rig.js';
 const catalog = async file => (JSON.parse(await fs.readFile(new URL('../../web/'+file, import.meta.url),'utf8'))).effects;
 for (const file of ['effects.json','effects-48k.json']) {
   const effects=Object.values(await catalog(file)), get=short=>effects.find(e=>e.short===short);
@@ -10,6 +10,13 @@ for (const file of ['effects.json','effects-48k.json']) {
     assert.ok(art.includes('virtual-gear-off'));
     assert.ok(!art.includes('NaN') && !art.includes('undefined'),eff.short);
     assert.ok(!art.includes('<script'));
+    const panel=rigPanelProfile(eff);
+    assert.ok(panel.family && panel.title && panel.lettering.length===3,eff.short);
+    const lum=c=>[1,3,5].map(i=>parseInt(c.slice(i,i+2),16)/255).reduce((v,x,i)=>v+(x<=.04045?x/12.92:((x+.055)/1.055)**2.4)*[.2126,.7152,.0722][i],0);
+    const contrast=(a,b)=>(Math.max(lum(a),lum(b))+.05)/(Math.min(lum(a),lum(b))+.05);
+    assert.ok(contrast(panel.ink,panel.finish)>=4.5,`Panel contrast: ${eff.short}`);
+    assert.ok(contrast(panel.bodyInk,rigFinish(eff))>=4.5,`Body contrast: ${eff.short}`);
+
   }
   for(const [short,n] of [['SQUASH',2],['HORSE',3],['UK-800',7],['TREM',3],['SPACE',4],['TAPE',3]]) {
     const art=virtualRigArt(get(short));assert.equal([...art.matchAll(/data-rig-pointer=/g)].length,n,short);
@@ -115,3 +122,25 @@ assert.equal(ctx.rigNamContext(2,{values:[2]}).profile.source,'cabinet');
 assert.equal(ctx.rigNamContext(2,{values:[0]}).profile.source,'neutral');
 ctx.rigCabLabels[3]='V30 SM57';
 assert.equal(ctx.rigNamContext(2,{values:[2]}).profile.source,'neutral');
+
+// Graphic EQs of the 48 kHz catalog: INSTR is a switch, not a slider, and moves the band names.
+const eqs=Object.values(await catalog('effects-48k.json')).filter(e=>rigGraphic(e) && e.eq_bass_bands);
+assert.ok(eqs.length>=3);
+for(const eq of eqs){
+  const at=v=>eq.params.map((p,i)=>i===eq.eq_instr?v:p.initial), names=v=>[...virtualRigArt(eq,at(v)).matchAll(/data-rig-band="(\d+)"[^>]*>([^<]*)</g)].map(m=>[Number(m[1]),m[2]]);
+  const hz=b=>b[0]>=1000?b[0]/1000+'K':String(b[0]), bands=v=>names(v).filter(([i])=>i!==eq.eq_level).map(x=>x[1]);
+  assert.equal([...virtualRigArt(eq).matchAll(/data-rig-slider=/g)].length,eq.params.filter(p=>!p.labels).length,eq.short);
+  assert.ok(!names(0).some(([i])=>i===eq.eq_instr),eq.short);
+  assert.deepEqual(bands(0),eq.eq_bands.map(hz),eq.short);
+  assert.deepEqual(bands(1),eq.eq_bass_bands.map(hz),eq.short);
+  const texts=names(0).map(([i,t])=>({dataset:{rigBand:String(i),fitWidth:'20'},textContent:t,setAttribute(){}}));
+  paintRigBands({querySelectorAll:()=>texts},eq,at(1));
+  assert.deepEqual(texts.map(t=>t.textContent),names(1).map(x=>x[1]),eq.short);
+}
+
+const inspectorCatalog=Object.values(await catalog('effects.json'));
+const panelFor=short=>rigPanelProfile(inspectorCatalog.find(e=>e.short===short));
+for(const [model,family] of [['ORANGE','hinged'],['HORSE','centaur'],['CHIME','combo'],['UK-800','head'],['IR','cab'],['WAH','wah'],['EQ-9','eq']]) assert.equal(panelFor(model).family,family,model);
+assert.equal(rigPanelProfile(inspectorCatalog.find(e=>e.short==='NAM'),'AC30 TB').family,'combo');
+assert.equal(rigPanelProfile(inspectorCatalog.find(e=>e.short==='NAM'),'JCM 800 2203').look,'gold-head');
+console.log('Model-matched full-size enclosures and catalog label contrasts passed');
