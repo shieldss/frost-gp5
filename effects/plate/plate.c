@@ -333,7 +333,8 @@ FROST_HOT FROST_NOINLINE FROST_OVL(plate) void frost_plate_block(
                 /* 0.35 x (l +/- r) / 2: left + right is twice the mono output */
                 mid = pl_rail(0.175f * (yl + yr));
                 side = pl_rail(0.175f * (yl - yr));
-                if (++t == PL_N) {
+                ++t;
+                if (t == PL_N) {
                     t = 0u;
                 }
                 if (!(t & 63u)) {
