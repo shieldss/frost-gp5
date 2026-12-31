@@ -2257,4 +2257,5 @@ initPwa({
     queue.some(q => q.status === 'waiting' || (q.status === 'done' && !q.saved)) ||
     nativeLibrary.waiting || setlists.dirty || looper.ctx || metronome.scheduler.running,
   confirm: () => ask('Update Frost Studio?', 'Save any edits or audio sessions first. The editor will reload; the pedal firmware and saved presets will not be changed.', 'Update and reload'),
+  updated: () => toast('Frost Studio updated successfully.'),
 });
