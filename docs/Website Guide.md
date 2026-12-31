@@ -158,7 +158,7 @@ to browse or add effects, and use the **Effect category** dropdown to narrow
 the list. **Save to slot** and **Save as…** stay above the page
 navigation while you edit, with an **Unsaved changes** label when there are live
 edits to save. While you type, the bars at the bottom step aside for the keyboard.
-While a finger turns a knob, in every skin, its value floats above in large type.
+While you drag a knob with a mouse, finger or pen, its value floats above in large type in every skin.
 In Presets, tap a preset to open its chain.
 
 Each effect keeps its category colour, the same as on the pedal's
@@ -193,6 +193,12 @@ like with the arrows. To store the sound you hear in another slot, use **Save as
 (On regular 44.1 kHz Frost an empty slot is marked **Save here** and opens **Save as…**
 with that slot selected.) ↑/↓, Enter and Esc work from the keyboard. Like **Load**,
 the arrows and the list ask first when you have unsaved changes from this page.
+
+On firmware that supports Pedalboard display colors, the rounded color square
+next to the saved preset title shows its current color. Click it and choose any
+of the 16 named colors to save the display color immediately, without a second
+Save click. It does not change the sound or bypass indicators. Save unsaved
+sound edits first. Older firmware and empty presets do not show the square.
 
 The chain strip shows the pedal's blocks (nine; six with older firmware) in input-to-output order. Click a block
 to select it; the inspector below shows its controls. Left/right keyboard
