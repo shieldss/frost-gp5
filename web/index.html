@@ -206,11 +206,12 @@
 
     <!-- Shared amp/cabinet library -->
     <section id="view-models" class="view" aria-labelledby="h-models" hidden>
-      <div class="heading"><div><div class="eyebrow">Your sound library</div><h1 id="h-models">NAMs &amp; IRs.</h1><p>Manage your amp captures and cabinets. Import a file, then choose it in the Editor.</p></div><div><button class="btn ghost" id="model-import" type="button">Import file…</button><input id="model-file" type="file" accept=".nam,.fcm,.wav" multiple hidden></div></div>
+      <div class="heading"><div><div class="eyebrow">Your sound library</div><h1 id="h-models">NAMs &amp; IRs.</h1><p>Manage your amp captures and cabinets. Import a file, then choose it in the Editor.</p></div><div class="actions t3k-entry"><button class="btn primary" id="model-tone3000" type="button">Browse TONE3000</button><button class="btn ghost" id="model-import" type="button">Import file…</button><input id="model-file" type="file" accept=".nam,.fcm,.wav" multiple hidden></div></div>
       <div class="model-tabs" role="group" aria-label="Library type">
         <button class="btn" id="models-tab-amps" aria-pressed="true" aria-controls="models-amps">Amp models</button>
         <button class="btn" id="models-tab-cabs" aria-pressed="false" aria-controls="models-cabs">Cabinet IRs</button>
       </div>
+      <p class="micro" id="model-tone3000-note" role="status"></p>
       <p class="hint" id="models-hint">Drop .nam, .fcm or cabinet .wav files anywhere on this page to add them; several .nam captures are converted one by one. Files stay on your computer.</p>
       <details id="vr-amp-catalog" class="panel pad" hidden>
         <summary>Amp visual catalog</summary>

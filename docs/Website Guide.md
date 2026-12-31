@@ -362,6 +362,32 @@ The first list is **NAM captures** on [48 kHz Frost](#48-khz-frost), as in the
 picture, and **Amp models** on regular Frost. The steps below describe the
 regular Frost list; Cabinet IRs works the same on both.
 
+### Browse TONE3000
+
+Choose **Browse TONE3000** at the top of **NAMs & IRs** (or inside Add model / Add cabinet).
+A deployed site can be configured with one published OAuth application ID: users
+choose Browse TONE3000 and sign into their own account; no API key entry is needed.
+Site owners set the GitHub Actions repository variable `TONE3000_CLIENT_ID` to a
+publishable `t3k_pub_` key from [TONE3000 settings](https://www.tone3000.com/settings).
+Never use the secret key or a user token. Register the site's exact
+`tone3000_callback.html` HTTPS URL in the application's allowed redirect URIs.
+The staging tool also accepts this public value via its environment; it is inserted
+only into the staged site, before content fingerprinting, not the source checkout.
+Forks can configure their own application ID. In an unconfigured development build,
+Connection settings accepts a personal publishable ID, remembered locally.
+The OAuth access token stays in memory only and is discarded when the browser closes.
+
+The full catalog opens in TONE3000's official Select window. Sign in there, search or
+browse, and choose a tone. Return to Frost to select an individual NAM A2 capture or WAV IR
+from that pack. Favorites, Created, Downloaded, Trending and Latest are available in
+the Frost dialog; the full-catalog button remains available. Choosing **Import into Frost**
+loads the selected file directly into the existing conversion/import workflow without
+saving a download to your computer. It does not write a slot or change a preset.
+For 48 kHz native NAMs, wait for conversion and choose Load to pedal; for older Frost,
+use Convert and Write to pedal. Cabinet IRs use the same Write to pedal and replacement
+confirmation as local files. If the connection or capture is incompatible, the page reports
+it rather than substituting a different model or overwriting a stored slot.
+
 The library starts with your stored files and a search by name or number.
 Click **Add model** or **Add cabinet** to open an import form; **Close** hides
 the form and keeps its draft. You can also choose **Import file…** or drop a
