@@ -66,3 +66,12 @@ assert.equal(presetBoardColor(exp,true),0);
 await demo.presetSwap(0,1);
 assert.equal((await demo.presets())[1].boardColor,8);
 console.log('Studio capability, palette contrast, stale/busy/refused/missing-ack/readback, demo roundtrip passed.');
+
+// Capability is optional and read-only. A native legacy pedal can stay silent for
+// the full BLE timeout. Keep this query after the first live board is rendered,
+// not ahead of LiveView.attach(), on both transport paths.
+const appSource=readFileSync(new URL('../../web/app.js',import.meta.url),'utf8');
+const connectSource=appSource.slice(appSource.indexOf('async function connect(link)'),appSource.indexOf('function disconnect()'));
+assert.ok(connectSource.indexOf('if (ble) await detectColors()')>connectSource.indexOf('if (on) { setLivePanel()'));
+assert.ok(connectSource.indexOf('if (!ble) await detectColors()')>connectSource.indexOf('if (!ble) on = await live.attach'));
+assert.ok(connectSource.lastIndexOf('await refreshAll()')>connectSource.indexOf('if (!ble) await detectColors()'));

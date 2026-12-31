@@ -386,19 +386,31 @@ async function connect(link) {
     state.link = ble ? 'ble' : 'usb';
     Object.assign(state, { pedal, files, store: who.storage >= 2 ? new Store(files, who.storage, ble ? groupCache(localStorage) : null) : null, mode: 'frost', dirty: false, current: null, reading: true, part: 0 });
     showStatus(); renderPresetNav(); toast('Connected to the GP-5.', 'ok');
-    // Read-only capability probe: the regular firmware and the first COLR1 build do not advertise it.
-    try { await state.store?.detectBoardColors(p => pedal.ask(p)); } catch { /* optional feature; reconnect to retry */ }
-    if (state.pedal !== pedal) return;
+    const store = state.store;
+    // Optional read-only discovery belongs after the first live chain, not on its critical path.
+    // Older native firmware may silently ignore 7E 25; the selector stays hidden in the meantime.
+    const detectColors = async () => {
+      if (state.pedal !== pedal || state.store !== store) return;
+      try { await store?.detectBoardColors(p => pedal.ask(p)); } catch { /* optional feature; reconnect to retry */ }
+    };
     // Bluetooth is slow: the chain comes first, so the pedals are on screen before the storage is read
     let on = false;
     if (ble) for (let i = 0; i < 2 && !on && state.pedal === pedal; i++) on = await live.attach(p => pedal.ask(p), { native: state.store?.native });
     if (state.pedal !== pedal) return;
     if (on) { setLivePanel(); renderPresetNav(); await live.pause(true); }
-    try { if (state.store) await state.store.migrate(); } finally { if (on && !state.op) live.pause(false); }
-    if (!ble) on = await live.attach(p => pedal.ask(p), { native: state.store?.native });
+    try {
+      if (ble) await detectColors(); // the first board is already visible; polling is paused for storage reads
+      if (state.pedal !== pedal || state.store !== store) return;
+      if (store) await store.migrate();
+    } finally { if (on && !state.op && state.pedal === pedal) live.pause(false); }
+    if (state.pedal !== pedal || state.store !== store) return;
+    if (!ble) on = await live.attach(p => pedal.ask(p), { native: store?.native });
+    if (state.pedal !== pedal || state.store !== store) return;
     if (!on) notice(ble ? 'The pedal did not send its chain over Bluetooth. Move closer to it and connect again.' : 'This Frost version has no live editing yet (needs 31y18 or later). Install the latest Frost from the Firmware page.');
     else if (!ble) meters.start(p => pedal.ask(p), () => state.pedal === pedal && !state.op && !isBusy() && !live.paused && !state.reconnecting && document.visibilityState === 'visible');
     setLivePanel();
+    if (!ble) await detectColors();
+    if (state.pedal !== pedal || state.store !== store) return;
     await refreshAll();
   } catch (e) {
     disconnect(); status('error', 'Connection failed'); notice(e.message || String(e));
