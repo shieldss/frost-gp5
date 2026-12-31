@@ -1744,7 +1744,11 @@ button.presetnavname:disabled { cursor:default; opacity:.6; }
 .t3k-dialog input,.t3k-dialog select { min-width:0; max-width:100%; width:100%; padding:10px 12px; border:1px solid var(--stroke2); border-radius:8px; background:var(--bg); color:var(--txt); }
 .t3k-dialog .t3k-search { display:flex; gap:8px; margin:12px 0; }
 .t3k-tabs { display:flex; gap:4px; flex-wrap:wrap; }
-.t3k-tabs [aria-pressed=true] { color:var(--blue); border-color:var(--blue); }
+.t3k-tabs [aria-pressed=true] { font-weight:700; border-color:var(--blue); }
+.t3k-account-actions { display:flex; align-items:center; flex-wrap:wrap; gap:8px; min-width:0; }
+.t3k-account { overflow-wrap:anywhere; min-width:0; }
+.t3k-account:empty { display:none; }
+.t3k-scope { margin:0 0 8px; }
 .t3k-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr)); gap:12px; margin:12px 0; }
 .t3k-card { display:flex; text-align:left; align-items:center; gap:10px; min-width:0; border:1px solid var(--stroke); border-radius:12px; background:var(--surface2); color:var(--txt); padding:10px; cursor:pointer; }
 .t3k-card:hover,.t3k-card:focus-visible { border-color:var(--blue); }
