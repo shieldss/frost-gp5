@@ -362,6 +362,26 @@ The first list is **NAM captures** on [48 kHz Frost](#48-khz-frost), as in the
 picture, and **Amp models** on regular Frost. The steps below describe the
 regular Frost list; Cabinet IRs works the same on both.
 
+### Browse TONE3000
+
+Choose **Browse TONE3000** at the top of **NAMs & IRs** (or inside Add model / Add cabinet).
+On the first use, open Connection settings and enter only your publishable client ID from
+[TONE3000 settings](https://www.tone3000.com/settings). Do not enter the secret key.
+If redirect URIs are restricted in the TONE3000 application settings, register the callback
+address displayed by Frost. The public identifier is remembered locally; the OAuth access
+token stays in memory for the open browser and is discarded when it closes.
+
+The full catalog opens in TONE3000's official Select window. Sign in there, search or
+browse, and choose a tone. Return to Frost to select an individual NAM A2 capture or WAV IR
+from that pack. Favorites, Created, Downloaded, Trending and Latest are available in
+the Frost dialog; the full-catalog button remains available. Choosing **Import into Frost**
+loads the selected file directly into the existing conversion/import workflow without
+saving a download to your computer. It does not write a slot or change a preset.
+For 48 kHz native NAMs, wait for conversion and choose Load to pedal; for older Frost,
+use Convert and Write to pedal. Cabinet IRs use the same Write to pedal and replacement
+confirmation as local files. If the connection or capture is incompatible, the page reports
+it rather than substituting a different model or overwriting a stored slot.
+
 The library starts with your stored files and a search by name or number.
 Click **Add model** or **Add cabinet** to open an import form; **Close** hides
 the form and keeps its draft. You can also choose **Import file…** or drop a

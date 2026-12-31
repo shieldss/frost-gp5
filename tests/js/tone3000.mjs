@@ -18,10 +18,10 @@ assert.equal(T.base64url(new Uint8Array([251, 255, 191])), '-_-_');
 
 // The authorize address: TONE3000's own page, PKCE S256, select one tone, filtered by kind.
 const a = new URL(T.authorizeUrl({ clientId: 'pk_test', redirectUri: 'https://me.example/frost/tone3000_callback.html', challenge, state: 's1', kind: 'amps' }));
-assert.equal(a.origin + a.pathname, 'https://www.tone3000.com/oauth/authorize');
+assert.equal(a.origin + a.pathname, 'https://www.tone3000.com/api/v1/oauth/authorize');
 const q = Object.fromEntries(a.searchParams);
 assert.deepEqual(q, { client_id: 'pk_test', redirect_uri: 'https://me.example/frost/tone3000_callback.html', response_type: 'code', code_challenge: challenge,
-  code_challenge_method: 'S256', state: 's1', prompt: 'select_tone', format: 'nam', architecture: '2' });
+  code_challenge_method: 'S256', state: 's1', prompt: 'select_tone', format: 'nam', architecture: '2', menubar: 'true', preview: 'true' });
 assert.equal(new URL(T.authorizeUrl({ clientId: 'x', redirectUri: 'r', challenge: 'c', state: 's', kind: 'cabs' })).searchParams.get('format'), 'ir');
 assert.deepEqual(T.parseCallback('?code=abc&state=s1&tone_id=42'), { code: 'abc', state: 's1', toneId: '42', canceled: false, error: null });
 assert.equal(T.parseCallback('?canceled=true&state=s1').canceled, true);
@@ -38,10 +38,10 @@ assert.equal(T.relayRoot(store(null)), '');
 
 // Which files are offered.
 const models = [
-  { name: 'Std', size: 'standard', architecture_version: '2', model_url: 'u1' },
-  { name: 'A1', size: 'standard', architecture_version: '1', model_url: 'u2' },
-  { name: 'Lite', size: 'lite', architecture_version: '2', model_url: 'u3' },
-  { name: 'Nano', size: 'nano', architecture_version: '2', model_url: 'u4' },
+  { name: 'Std', size: 'standard', architecture_version: '2', model_url: 'https://cdn.tone3000.com/u1' },
+  { name: 'A1', size: 'standard', architecture_version: '1', model_url: 'https://cdn.tone3000.com/u2' },
+  { name: 'Lite', size: 'lite', architecture_version: '2', model_url: 'https://cdn.tone3000.com/u3' },
+  { name: 'Nano', size: 'nano', architecture_version: '2', model_url: 'https://cdn.tone3000.com/u4' },
   { name: 'NoUrl', size: 'lite', architecture_version: '2' },
 ];
 assert.deepEqual(T.usable(models, 'amps').map(m => m.name), ['Lite', 'Std', 'Nano'], 'A2 only, lite first; A1 cannot be converted');
@@ -56,7 +56,7 @@ const calls = [];
 const fake = async (url, opt = {}) => {
   calls.push({ url, ...opt });
   if (url.endsWith('/oauth/token')) return { ok: true, json: async () => ({ access_token: 'tok', token_type: 'bearer' }) };
-  if (url.includes('/tones/')) return { ok: true, json: async () => ({ title: 'Plexi', user: { username: 'ampfan' } }) };
+  if (url.includes('/tones/')) return { ok: true, json: async () => ({ id:42, format:'nam', a2_models_count:3, title: 'Plexi', user: { username: 'ampfan' } }) };
   if (url.includes('/models?')) return { ok: true, json: async () => ({ data: models }) };
   if (url.includes('u3')) return { ok: true, arrayBuffer: async () => new Uint8Array([1, 2, 3]).buffer };
   return { ok: false, status: 404 };
@@ -69,12 +69,64 @@ assert.equal(calls[0].method, 'POST'); assert.equal(calls[0].headers['Content-Ty
 assert.ok(!('client_secret' in body));
 const { tone, models: got } = await T.toneFiles({ toneId: '42', token, fetchFn: fake });
 assert.equal(tone.title, 'Plexi'); assert.equal(got.length, 5);
-assert.equal(calls.at(-1).url, 'https://www.tone3000.com/api/v1/models?tone_id=42');
+assert.equal(calls.at(-1).url, 'https://www.tone3000.com/api/v1/models?tone_id=42&page=1&page_size=300&architecture=2');
 assert.equal(calls.at(-1).headers.Authorization, 'Bearer tok');
 const bytes = await T.download({ model: T.usable(got, 'amps')[0], token, fetchFn: fake });
 assert.deepEqual(Array.from(bytes), [1, 2, 3]); assert.equal(calls.at(-1).headers.Authorization, 'Bearer tok');
 await T.download({ model: { model_url: 'https://cdn.tone3000.com/u3.nam' }, token, relay: 'http://127.0.0.1:8787', fetchFn: fake });
 assert.equal(calls.at(-1).url, 'http://127.0.0.1:8787/fetch?url=https%3A%2F%2Fcdn.tone3000.com%2Fu3.nam');
 await assert.rejects(T.exchangeCode({ code: 'x', verifier, redirectUri: 'r', fetchFn: async () => ({ ok: false, status: 400 }) }), /refused/);
-await assert.rejects(T.download({ model: { model_url: 'nope' }, token, fetchFn: fake }), /404/);
-console.log('tone3000 ok');
+await assert.rejects(T.download({ model: { model_url: 'https://www.tone3000.com/nope' }, token, fetchFn: fake }), /404/);
+// Personal publishable key is separate from a secret. Never store an OAuth access token.
+let mem = new Map(), storage = {getItem:k=>mem.get(k), setItem:(k,v)=>mem.set(k,v), removeItem:k=>mem.delete(k)};
+assert.equal(T.clientId(storage),'');
+assert.throws(()=>T.saveClientId('t3k_cs_not_for_client',storage),/not a secret/);
+assert.equal(T.saveClientId('publishable_test_123',storage),'publishable_test_123');
+assert.equal(T.clientId(storage),'publishable_test_123');
+T.clearClientId(storage);assert.equal(T.clientId(storage),'');
+// Catalog browsing uses the official picker, and lists use only the bounded endpoints.
+const libFetch=async (url,opt)=>{calls.push({url,...opt});return {ok:true,json:async()=>({data:[{id:1,format:'ir'},{id:2,format:'nam',a2_models_count:1},{id:3,format:'nam',a2_models_count:0}],total_pages:3})}};
+const irs=await T.libraryTones({section:'favorited',kind:'cabs',page:2,query:'4x12',token,fetchFn:libFetch});
+assert.deepEqual(irs.tones.map(t=>t.id),[1]);assert.equal(irs.more,true);
+assert.match(calls.at(-1).url,/tones\/favorited\?gear=cab&page=2&page_size=20&query=4x12/);
+const names=await T.libraryTones({section:'latest',kind:'amps',token,fetchFn:libFetch});assert.deepEqual(names.tones.map(t=>t.id),[2]);assert.equal(names.more,false);
+await assert.rejects(T.libraryTones({section:'search',kind:'amps',token,fetchFn:libFetch}),/Unknown/);
+await assert.rejects(T.toneFiles({toneId:'42',kind:'cabs',token,fetchFn:fake}),/not a cabinet/);
+// Refuse a credential-bearing URL on any untrusted origin.
+for (const u of ['http://tone3000.com/a','https://tone3000.com.evil.net/a','https://evil.net/x','https://user:pass@tone3000.com/a','https://tone3000.com:444/a']) {
+  await assert.rejects(T.download({model:{model_url:u},token,fetchFn:()=>{throw new Error('network must not run')}}),/Unrecognized/);
+}
+await assert.rejects(T.download({model:{model_url:'https://tone3000.com/a'},token,fetchFn:async()=>({ok:true,headers:{get:()=>String(T.MAX_MODEL_BYTES+1)}})}),/too large/);
+const stream=new Response(new Uint8Array([82,73,70,70]));
+assert.deepEqual(Array.from(await T.download({model:{model_url:'https://tone3000.com/a'},token,fetchFn:async()=>stream})),[82,73,70,70]);
+console.log('tone3000 direct imports, key setup, bounded library, model filtering and token safety passed');
+
+// Exercise the actual popup controller with a fake browser host. The state
+// and popup-source checks occur before the exchange; an aborted dialog
+// cannot import an late callback.
+const { selectTone } = await import(new URL(`tone3000_browser.js?v=${version}`,root));
+function popupFixture(response) {
+  const listeners=new Map(), calls=[];
+  const host={location:{href:'https://example.test/frost/index.html#models/amps',origin:'https://example.test'},
+    addEventListener:(n,f)=>listeners.set(n,f),removeEventListener:(n,f)=>{if(listeners.get(n)===f)listeners.delete(n)}};
+  const popup={closed:false,close(){this.closed=true},location:{}};
+  Object.defineProperty(popup.location,'href',{set(value){
+    const args=new URL(value).searchParams; calls.push(args);
+    queueMicrotask(()=>response(args,popup,host,listeners));
+  }});
+  return {host,popup,calls,open:()=>popup,listeners};
+}
+let popup=popupFixture((args,pop,host,listeners)=>{
+  listeners.get('message')({origin:'https://other.test',source:pop,data:{tone3000:'?state='+args.get('state')+'&code=ignored'}});
+  listeners.get('message')({origin:host.location.origin,source:{},data:{tone3000:'?state='+args.get('state')+'&code=ignored'}});
+  listeners.get('message')({origin:host.location.origin,source:pop,data:{tone3000:'?state=wrong&code=not-exchanged'}});
+});
+await assert.rejects(selectTone({clientId:'publishable_test_123',kind:'amps',...popup}),/did not match/);
+assert.equal(popup.popup.closed,true);assert.equal(popup.listeners.size,0);
+popup=popupFixture((args,pop,host,listeners)=>{
+  listeners.get('message')({origin:host.location.origin,source:pop,data:{tone3000:'?state='+args.get('state')+'&canceled=true'}});
+});
+assert.equal(await selectTone({clientId:'publishable_test_123',kind:'cabs',...popup}),null);
+assert.equal(popup.popup.closed,true);assert.equal(popup.listeners.size,0);
+await assert.rejects(selectTone({clientId:'x',kind:'amps',host:{},open:()=>null}),/Allow pop-ups/);
+console.log('TONE3000 popup state, same-origin/source, cancel, and popup blocker passed');
