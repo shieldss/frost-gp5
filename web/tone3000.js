@@ -12,13 +12,15 @@ export const CLIENT_ID = '';
 export const CLIENT_KEY = 'frost-tone3000-client-id';
 export function validClientId(value) {
   const key = String(value || '').trim();
-  return /^[A-Za-z0-9_-]{8,200}$/.test(key) && !/^t3k_cs_/i.test(key);
+  return /^t3k_pub_[A-Za-z0-9_-]{8,160}$/.test(key);
 }
 export function clientId(storage = globalThis.localStorage) {
+  if (validClientId(CLIENT_ID)) return CLIENT_ID;
   try { const key = storage?.getItem?.(CLIENT_KEY); if (validClientId(key)) return key.trim(); } catch {}
   return CLIENT_ID;
 }
 export function saveClientId(key, storage = globalThis.localStorage) {
+  if (validClientId(CLIENT_ID)) throw new Error('This deployment already has a registered TONE3000 application.');
   if (!validClientId(key)) throw new Error('Enter the publishable client ID, not a secret key.');
   storage?.setItem?.(CLIENT_KEY, key.trim());
   return key.trim();

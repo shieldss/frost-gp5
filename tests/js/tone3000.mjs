@@ -81,8 +81,8 @@ await assert.rejects(T.download({ model: { model_url: 'https://www.tone3000.com/
 let mem = new Map(), storage = {getItem:k=>mem.get(k), setItem:(k,v)=>mem.set(k,v), removeItem:k=>mem.delete(k)};
 assert.equal(T.clientId(storage),'');
 assert.throws(()=>T.saveClientId('t3k_cs_not_for_client',storage),/not a secret/);
-assert.equal(T.saveClientId('publishable_test_123',storage),'publishable_test_123');
-assert.equal(T.clientId(storage),'publishable_test_123');
+assert.equal(T.saveClientId('t3k_pub_test_app_123',storage),'t3k_pub_test_app_123');
+assert.equal(T.clientId(storage),'t3k_pub_test_app_123');
 T.clearClientId(storage);assert.equal(T.clientId(storage),'');
 // Catalog browsing uses the official picker, and lists use only the bounded endpoints.
 const libFetch=async (url,opt)=>{calls.push({url,...opt});return {ok:true,json:async()=>({data:[{id:1,format:'ir'},{id:2,format:'nam',a2_models_count:1},{id:3,format:'nam',a2_models_count:0}],total_pages:3})}};
@@ -121,12 +121,12 @@ let popup=popupFixture((args,pop,host,listeners)=>{
   listeners.get('message')({origin:host.location.origin,source:{},data:{tone3000:'?state='+args.get('state')+'&code=ignored'}});
   listeners.get('message')({origin:host.location.origin,source:pop,data:{tone3000:'?state=wrong&code=not-exchanged'}});
 });
-await assert.rejects(selectTone({clientId:'publishable_test_123',kind:'amps',...popup}),/did not match/);
+await assert.rejects(selectTone({clientId:'t3k_pub_test_app_123',kind:'amps',...popup}),/did not match/);
 assert.equal(popup.popup.closed,true);assert.equal(popup.listeners.size,0);
 popup=popupFixture((args,pop,host,listeners)=>{
   listeners.get('message')({origin:host.location.origin,source:pop,data:{tone3000:'?state='+args.get('state')+'&canceled=true'}});
 });
-assert.equal(await selectTone({clientId:'publishable_test_123',kind:'cabs',...popup}),null);
+assert.equal(await selectTone({clientId:'t3k_pub_test_app_123',kind:'cabs',...popup}),null);
 assert.equal(popup.popup.closed,true);assert.equal(popup.listeners.size,0);
 await assert.rejects(selectTone({clientId:'x',kind:'amps',host:{},open:()=>null}),/Allow pop-ups/);
 console.log('TONE3000 popup state, same-origin/source, cancel, and popup blocker passed');

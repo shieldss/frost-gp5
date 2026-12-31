@@ -69,7 +69,7 @@ export function openToneBrowser({kind, importFile, isBlocked = () => false}) {
   const account = el('div',{className:'t3k-account'});
   const keyInput = el('input',{type:'text',value:T.clientId(),autocomplete:'off',spellcheck:false,placeholder:'Publishable client ID'});
   const keyLink = el('a',{href:T.SITE+'/settings',target:'_blank',rel:'noopener noreferrer',textContent:'TONE3000 settings'});
-  const keySetup = el('details',{className:'t3k-setup',open:!T.clientId()},el('summary',{textContent:'Connection settings'}),
+  const keySetup = el('details',{className:'t3k-setup',open:!T.clientId(),hidden:!!T.CLIENT_ID},el('summary',{textContent:'Connection settings'}),
     el('p',{className:'hint'},'Generate a publishable key in ',keyLink,'. This is not the secret key. Enter it once on each device.'),
     el('label',{className:'t3k-key'},el('span',{className:'inputlabel',textContent:'Publishable client ID'}),keyInput));
   const setupSave = button('Save connection',()=>{try{T.saveClientId(keyInput.value); token=''; selected=null; variants=[]; details.hidden=true; rows.replaceChildren(); account.replaceChildren(); keySetup.open=false; setStatus('Connection saved. Choose Browse TONE3000 to sign in and find a tone.'); render();}catch(e){setStatus(e.message,true);}},true);

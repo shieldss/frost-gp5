@@ -365,11 +365,17 @@ regular Frost list; Cabinet IRs works the same on both.
 ### Browse TONE3000
 
 Choose **Browse TONE3000** at the top of **NAMs & IRs** (or inside Add model / Add cabinet).
-On the first use, open Connection settings and enter only your publishable client ID from
-[TONE3000 settings](https://www.tone3000.com/settings). Do not enter the secret key.
-If redirect URIs are restricted in the TONE3000 application settings, register the callback
-address displayed by Frost. The public identifier is remembered locally; the OAuth access
-token stays in memory for the open browser and is discarded when it closes.
+A deployed site can be configured with one published OAuth application ID: users
+choose Browse TONE3000 and sign into their own account; no API key entry is needed.
+Site owners set the GitHub Actions repository variable `TONE3000_CLIENT_ID` to a
+publishable `t3k_pub_` key from [TONE3000 settings](https://www.tone3000.com/settings).
+Never use the secret key or a user token. Register the site's exact
+`tone3000_callback.html` HTTPS URL in the application's allowed redirect URIs.
+The staging tool also accepts this public value via its environment; it is inserted
+only into the staged site, before content fingerprinting, not the source checkout.
+Forks can configure their own application ID. In an unconfigured development build,
+Connection settings accepts a personal publishable ID, remembered locally.
+The OAuth access token stays in memory only and is discarded when the browser closes.
 
 The full catalog opens in TONE3000's official Select window. Sign in there, search or
 browse, and choose a tone. Return to Frost to select an individual NAM A2 capture or WAV IR
