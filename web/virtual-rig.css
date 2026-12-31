@@ -572,10 +572,16 @@
 }
 :root[data-skin="frost"][data-appearance="virtual-rig"] .fxp-item {
   background:var(--vr-row);border:1px solid transparent;border-bottom-color:var(--vr-divider);
-  border-left:3px solid var(--effect-color);border-radius:2px;min-height:62px;
+  border-left:3px solid transparent;border-radius:2px;min-height:62px;
   box-shadow:none;
 }
-:root[data-skin="frost"][data-appearance="virtual-rig"] .fxp-item:hover:not(:disabled) {background:var(--vr-row-hover);border-color:var(--stroke2);border-left-color:var(--effect-color);}
+:root[data-skin="frost"][data-appearance="virtual-rig"] .fxp-item:hover:not(:disabled) {background:var(--vr-row-hover);border-color:var(--stroke2);border-left-color:transparent;}
+/* Reserve the space so the effect thumbnails never shift. Avoid sticky hover
+   bars on touchscreens; keyboard focus retains the same visual affordance. */
+@media(hover:hover) {
+  :root[data-skin="frost"][data-appearance="virtual-rig"] .fxp-item:hover:not(:disabled) {border-left-color:var(--effect-color);}
+}
+:root[data-skin="frost"][data-appearance="virtual-rig"] .fxp-item:focus-visible:not(:disabled) {border-left-color:var(--effect-color);}
 :root[data-skin="frost"][data-appearance="virtual-rig"] .fxp-icon {height:52px;}
 :root[data-skin="frost"][data-appearance="virtual-rig"] .fxp-add {background:var(--vr-chrome);border-color:var(--stroke2);border-radius:3px;}
 :root[data-skin="frost"][data-appearance="virtual-rig"] :is(.presetpick,.saveas,dialog:not(.phonemenu)) {
