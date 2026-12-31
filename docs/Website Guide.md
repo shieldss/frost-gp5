@@ -194,6 +194,12 @@ like with the arrows. To store the sound you hear in another slot, use **Save as
 with that slot selected.) ↑/↓, Enter and Esc work from the keyboard. Like **Load**,
 the arrows and the list ask first when you have unsaved changes from this page.
 
+On firmware that supports Pedalboard display colors, the rounded color square
+next to the saved preset title shows its current color. Click it and choose any
+of the 16 named colors to save the display color immediately, without a second
+Save click. It does not change the sound or bypass indicators. Save unsaved
+sound edits first. Older firmware and empty presets do not show the square.
+
 The chain strip shows the pedal's blocks (nine; six with older firmware) in input-to-output order. Click a block
 to select it; the inspector below shows its controls. Left/right keyboard
 arrows also move the selection between blocks.
