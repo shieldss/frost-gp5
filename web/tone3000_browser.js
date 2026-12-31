@@ -109,7 +109,8 @@ export function openToneBrowser({kind, importFile, isBlocked = () => false}) {
   const api = () => ({token,base:T.apiBase(),signal:abort.signal});
   function renderTabs() {
     tabs.replaceChildren(...[['favorited','Favorites'],['created','Created'],['downloaded','Downloaded'],['trending','Trending'],['latest','Latest']].map(([id,label])=>{
-      const b=button(label,()=>{section=id; query.value=''; loadList(true);});b.setAttribute('aria-pressed',String(section===id));return b;
+      const b=button(label,()=>{if(busy || !alive()) return; section=id; query.value=''; loadList(true);});
+      b.disabled=busy; b.setAttribute('aria-pressed',String(section===id));return b;
     }));
   }
   async function fetchList(reset) {

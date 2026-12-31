@@ -130,3 +130,79 @@ assert.equal(await selectTone({clientId:'t3k_pub_test_app_123',kind:'cabs',...po
 assert.equal(popup.popup.closed,true);assert.equal(popup.listeners.size,0);
 await assert.rejects(selectTone({clientId:'x',kind:'amps',host:{},open:()=>null}),/Allow pop-ups/);
 console.log('TONE3000 popup state, same-origin/source, cancel, and popup blocker passed');
+
+// Exercise the real modal controller with delayed list requests. Rebuilding the
+// tabs while a request is running must not allow a different section to win
+// the UI selection while the old response wins the rows.
+class ModalNode extends EventTarget {
+  constructor(tag) {
+    super(); this.tagName=tag; this.children=[]; this.dataset={};
+    this.attributes=new Map(); this.classList={toggle(){}};
+    this.disabled=false; this.open=false; this.hidden=false;
+  }
+  append(...children){this.children.push(...children);}
+  replaceChildren(...children){this.children=children;}
+  setAttribute(k,v){this.attributes.set(k,v);}
+  querySelectorAll(tag){return this.children.flatMap(c=>c instanceof ModalNode?[...(c.tagName===tag?[c]:[]),...c.querySelectorAll(tag)]:[]);}
+  showModal(){this.open=true;}
+  close(){this.open=false;this.dispatchEvent(new Event('close'));}
+  remove(){}
+  scrollIntoView(){}
+}
+const {openToneBrowser}=await import(new URL(`tone3000_browser.js?v=${version}`,root));
+const original={};
+for(const key of ['document','window','location','localStorage','fetch'])original[key]=Object.getOwnPropertyDescriptor(globalThis,key);
+const replace=(k,v)=>Object.defineProperty(globalThis,k,{configurable:true,writable:true,value:v});
+const pending=[], requested=[];
+let modal;
+try {
+  const body=new ModalNode('body');
+  replace('document',{createElement:t=>new ModalNode(t),body});
+  popup=popupFixture((args,pop,host,listeners)=>{
+    listeners.get('message')({origin:host.location.origin,source:pop,data:{tone3000:'?state='+args.get('state')+'&code=ok'}});
+  });
+  replace('window',{...popup.host,open:popup.open});
+  replace('location',popup.host.location);
+  replace('localStorage',{getItem:k=>k===T.CLIENT_KEY?'t3k_pub_test_app_123':null});
+  replace('fetch',async url=>{
+    const u=new URL(url), path=u.pathname, p=Number(u.searchParams.get('page'));
+    if(path.endsWith('/oauth/token'))return {ok:true,json:async()=>({access_token:'fixture'})};
+    if(path.endsWith('/user'))return {ok:true,json:async()=>({username:'fixture'})};
+    const section=path.split('/').pop();
+    requested.push([section,p]);
+    return new Promise(resolve=>pending.push(()=>resolve({ok:true,json:async()=>({data:[{id:p,format:'nam',title:section+' page '+p,a2_models_count:1}],total_pages:2})})));
+  });
+  const until=async fn=>{for(let i=0;i<400;i++){if(fn())return;await new Promise(r=>setTimeout(r,5));}throw new Error('Timed out waiting for modal fixture');};
+  modal=openToneBrowser({kind:'amps',importFile:async()=>true});
+  const find=label=>modal.querySelectorAll('button').find(b=>b.textContent===label);
+  const tabs=['Favorites','Created','Downloaded','Trending','Latest'];
+  find('Browse TONE3000').onclick();
+  await until(()=>pending.length===1);
+  assert.ok(tabs.every(t=>find(t).disabled),'recreated tabs must stay disabled during initial fetch');
+  find('Created').onclick(); // synthetic click also cannot change the section
+  assert.equal(find('Favorites').attributes.get('aria-pressed'),'true');
+  pending.shift()();
+  await until(()=>!find('Favorites').disabled);
+  find('Load more').onclick();
+  await until(()=>pending.length===1);
+  assert.ok(tabs.every(t=>find(t).disabled),'recreated tabs must stay disabled during pagination');
+  find('Downloaded').onclick();
+  pending.shift()();
+  await until(()=>!find('Favorites').disabled);
+  assert.deepEqual(requested,[['favorited',1],['favorited',2]]);
+  find('Created').onclick();
+  await until(()=>pending.length===1);
+  assert.equal(find('Created').attributes.get('aria-pressed'),'true');
+  assert.ok(tabs.every(t=>find(t).disabled));
+  pending.shift()();
+  await until(()=>!find('Created').disabled);
+  find('Load more').onclick();
+  await until(()=>pending.length===1);
+  pending.shift()();
+  await until(()=>!find('Created').disabled);
+  assert.deepEqual(requested,[['favorited',1],['favorited',2],['created',1],['created',2]]);
+  console.log('TONE3000 modal tab locking and correct pagination during delayed requests passed');
+}finally{
+  modal?.close();
+  for(const [k,d] of Object.entries(original)){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}
+}
