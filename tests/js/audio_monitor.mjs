@@ -10,7 +10,10 @@ const defaultMac = { kind: 'audiooutput', deviceId: 'default', label: 'Default -
 const list = [mic, inDev, gpOut, speakers, phones, defaultPedal];
 assert.equal(monitorOutput(list).deviceId, 'speakers');
 assert.equal(monitorOutput(list, 'phones').deviceId, 'phones');
-assert.equal(monitorOutput([...list.filter(d => d !== defaultPedal), defaultMac]).deviceId, 'default');
+assert.equal(monitorOutput([...list.filter(d => d !== defaultPedal), defaultMac]).deviceId, 'speakers');
+const defaultPhones = { kind: 'audiooutput', deviceId: 'default', label: 'Default - Headphones', groupId: 'phones-group' };
+const groupedPhones = { ...phones, groupId: 'phones-group' };
+assert.equal(monitorOutput([inDev, speakers, groupedPhones, defaultPhones]).deviceId, 'phones');
 assert.deepEqual(computerOutputs(list), [speakers, phones]);
 assert.equal(monitorOutput([gpOut, defaultPedal]), null);
 const streams = [], contexts = [];
@@ -56,4 +59,32 @@ let resolve; get = () => new Promise(r => { resolve = r; }); const later = m.sta
 await Promise.resolve(); await Promise.resolve(); m.stop(); const orphan = stream('gp5'); resolve(orphan); await later; assert.equal(orphan.track.stopped, 1); assert.equal(m.active, false);
 get = async opts => stream(opts.audio.deviceId.exact); devices = [inDev, gpOut, defaultPedal]; await m.start(); assert.equal(m.active, false); assert.match(m.message, /No computer/);
 devices = [inDev, speakers, {kind:'audiooutput',deviceId:'fail',label:'Failed headphones'}]; await m.start(); await m.selectOutput('fail'); assert.equal(m.active, false); assert.equal(contexts.at(-1).closed, true);
+// A change behind the default alias must not continue through speakers.
+const aliasOnlyPhones = { ...defaultPhones, label: 'Default - USB headset' };
+const aliasList = [inDev, speakers, gpOut, aliasOnlyPhones];
+devices = aliasList; m.preferred = '';
+await m.start(); assert.equal(m.session.output, 'default');
+const aliasContext = contexts.at(-1);
+devices = [inDev, speakers, gpOut, defaultMac]; await callback();
+assert.equal(m.active, false); assert.equal(aliasContext.closed, true);
+// Prefer the physical default USB headset, so unplugging cannot silently
+// redirect the context to the default computer speakers.
+devices = [inDev, speakers, gpOut, groupedPhones, defaultPhones]; m.preferred = '';
+await m.start(); assert.equal(m.session.output, 'phones');
+const physical = contexts.at(-1);
+assert.equal(physical.sinkId, 'phones');
+devices = [inDev, speakers, gpOut, defaultMac]; await callback();
+assert.equal(m.active, false); assert.equal(physical.closed, true);
+// Explicitly choosing the default alias also pins the physical device.
+devices = [inDev, speakers, groupedPhones, defaultPhones]; m.preferred = 'speakers';
+await m.start(); await m.selectOutput('default');
+assert.equal(m.session.output, 'phones'); assert.equal(contexts.at(-1).sinkId, 'phones'); m.stop();
+// Even without AudioContext.setSinkId, a system output change stops.
+class DefaultContext extends Context {}
+DefaultContext.prototype.setSinkId = undefined;
+const fallback = new AudioMonitor({ media, Context: DefaultContext });
+devices = [inDev, speakers, groupedPhones, defaultPhones];
+await fallback.start(); assert.equal(fallback.active, true);
+devices = [inDev, speakers, defaultMac]; await callback();
+assert.equal(fallback.active, false); assert.equal(contexts.at(-1).closed, true);
 console.log('Audio monitor: exact GP-5 input, no fallback, speaker routing, volume, cancellation, permission and device loss.');

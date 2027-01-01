@@ -6,11 +6,31 @@ const ALIASES = /^(default|communications)$/;
 export function computerOutputs(devices) {
   return devices.filter(d => d.kind === 'audiooutput' && d.deviceId && !GP5_AUDIO.test(d.label) && d.deviceId !== 'communications');
 }
+// Pin the physical device behind the browser's default alias when its
+// group or unprefixed label identifies a unique output.
+function physicalOutput(available, selected) {
+  if (selected?.deviceId !== 'default') return selected;
+  const physical = available.filter(d => !ALIASES.test(d.deviceId));
+  const sameGroup = selected.groupId && physical.filter(d => d.groupId === selected.groupId);
+  if (sameGroup?.length === 1) return sameGroup[0];
+  const label = selected.label.replace(/^Default\s*[-–:]\s*/i, '');
+  const sameLabel = label && physical.filter(d => d.label === label);
+  return sameLabel?.length === 1 ? sameLabel[0] : selected;
+}
 export function monitorOutput(devices, preferred = '') {
   const available = computerOutputs(devices);
-  return available.find(d => d.deviceId === preferred && preferred) ||
+  const selected = available.find(d => d.deviceId === preferred && preferred) ||
     available.find(d => d.deviceId === 'default') ||
     available.find(d => !ALIASES.test(d.deviceId)) || null;
+  return physicalOutput(available, selected);
+}
+// Some browsers expose only the alias, or do not support setSinkId.
+// Remember what the system output actually was, not merely its deviceId.
+function defaultRoute(devices) {
+  const outputs = devices.filter(d => d.kind === 'audiooutput');
+  const alias = outputs.find(d => d.deviceId === 'default');
+  if (alias?.label || alias?.groupId) return JSON.stringify([alias.label, alias.groupId || '']);
+  return JSON.stringify(outputs.map(d => [d.deviceId, d.label, d.groupId || '']).sort());
 }
 const defaultIsPedal = devices => {
   const outputs = devices.filter(d => d.kind === 'audiooutput' && d.label);
@@ -18,6 +38,13 @@ const defaultIsPedal = devices => {
     (outputs.length > 0 && outputs.every(d => GP5_AUDIO.test(d.label)));
 };
 const release = stream => stream?.getTracks().forEach(t => t.stop());
+function routePresent(devices, s) {
+  const input = devices.some(d => d.kind === 'audioinput' && d.deviceId === s.input && GP5_AUDIO.test(d.label));
+  const output = !s.output || s.output === 'default'
+    ? !defaultIsPedal(devices) && s.defaultRoute === defaultRoute(devices)
+    : computerOutputs(devices).some(d => d.deviceId === s.output);
+  return input && output;
+}
 
 export class AudioMonitor {
   constructor({ media = globalThis.navigator?.mediaDevices, Context = globalThis.AudioContext, changed = () => {} } = {}) {
@@ -75,6 +102,7 @@ export class AudioMonitor {
       if (this.canSelect && out && out.deviceId !== 'default') await ctx.setSinkId(out.deviceId);
       if (!current()) return;
       s.output = this.canSelect && out ? out.deviceId : '';
+      s.defaultRoute = defaultRoute(devices);
       this.preferred = s.output;
       const gain = s.gain = ctx.createGain();
       gain.gain.value = 0;   // no audible output until the route is ready
@@ -83,6 +111,11 @@ export class AudioMonitor {
       await ctx.resume();
       if (!current()) return;
       if (ctx.state !== 'running') throw new Error('Audio is blocked. Press Monitor Audio again.');
+      // Recheck before unmuting: the route may have changed while opening.
+      const ready = await this.media.enumerateDevices();
+      if (!current()) return;
+      if (!routePresent(ready, s)) throw new Error('Audio device changed. Restart monitoring.');
+      this.devices = ready;
       s.playing = true;
       this.setVolume(this.volume);
       this.report('USB audio on');
@@ -98,8 +131,13 @@ export class AudioMonitor {
   }
   async selectOutput(id) {
     const s = this.session;
-    if (!s?.playing || s.switching || !this.canSelect || id === s.output) return;
-    if (!computerOutputs(this.devices).some(d => d.deviceId === id)) return;
+    if (!s?.playing || s.switching || !this.canSelect) return;
+    const options = computerOutputs(this.devices);
+    const selected = physicalOutput(options, options.find(d => d.deviceId === id));
+    if (!selected) return;
+    id = selected.deviceId;
+    if (id === s.output) { this.changed(); return; }
+    const expectedDefault = defaultRoute(this.devices);
     s.switching = true;
     // Mute while opening an output and never continue on an unverified sink.
     s.gain.gain.cancelScheduledValues(s.ctx.currentTime);
@@ -108,7 +146,12 @@ export class AudioMonitor {
     try {
       await s.ctx.setSinkId(id === 'default' ? '' : id);
       if (this.session !== s) return;
-      s.output = this.preferred = id;
+      s.output = id;
+      s.defaultRoute = expectedDefault;
+      const devices = await this.media.enumerateDevices();
+      if (this.session !== s) return;
+      if (!routePresent(devices, s)) { this.stop('Audio device changed. Restart monitoring.'); return; }
+      this.preferred = id; this.devices = devices;
       s.switching = false; this.setVolume(this.volume); this.report('USB audio on');
     } catch (e) {
       if (this.session === s) this.stop('Could not open that output. Check your sound settings and restart monitoring.');
@@ -121,9 +164,7 @@ export class AudioMonitor {
       const devices = await this.media.enumerateDevices();
       if (this.session !== s) return;
       // Stops rather than silently changing to a new default device.
-      if (!devices.some(d => d.kind === 'audioinput' && d.deviceId === s.input && GP5_AUDIO.test(d.label)) ||
-          (s.output && !computerOutputs(devices).some(d => d.deviceId === s.output)) ||
-          ((!s.output || s.output === 'default') && defaultIsPedal(devices))) {
+      if (!routePresent(devices, s)) {
         this.stop('Audio device changed. Restart monitoring.'); return;
       }
       this.devices = devices; this.changed();
