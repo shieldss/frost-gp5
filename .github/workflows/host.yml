@@ -1,14 +1,44 @@
 name: Host checks
 on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
 jobs:
   effects:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select validation lane (full unless proven Studio-only)
+        id: lane
+        shell: bash
+        run: |
+          # The classifier itself is trusted only from the already merged
+          # baseline. Initial rollout, edits to the classifier, or unavailable
+          # history all run the original full suite.
+          lane=full
+          case "$GITHUB_EVENT_NAME" in
+            pull_request) trusted="$(jq -r '.pull_request.base.sha // empty' "$GITHUB_EVENT_PATH")" ;;
+            push)
+              if [ "$GITHUB_REF" = refs/heads/main ]; then
+                trusted="$(jq -r '.before // empty' "$GITHUB_EVENT_PATH")"
+              else
+                trusted="$(git merge-base refs/remotes/origin/main HEAD)" || trusted=""
+              fi ;;
+            *) trusted="" ;;
+          esac
+          if [[ "$trusted" =~ ^[0-9a-f]{40}$ ]] && git show "$trusted:tools/studio_fast_lane.py" > "$RUNNER_TEMP/studio_fast_lane.py"; then
+            lane="$(python3 "$RUNNER_TEMP/studio_fast_lane.py")" || lane=full
+          fi
+          [ "$lane" = studio ] || lane=full
+          echo "Validation lane: $lane"
+          echo "name=$lane" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - name: Native compiler prerequisites
+        if: steps.lane.outputs.name != 'studio'
         run: sudo apt-get update && sudo apt-get install -y clang cmake
       - uses: actions/setup-node@v4
         with:
@@ -16,14 +46,37 @@ jobs:
       - name: Source layout and documentation
         run: python tools/check_repository.py --require-empty-build
       - name: C formatting (CONTRIBUTING.md, C style)
+        if: steps.lane.outputs.name != 'studio'
         run: |
           pip install clang-format==18.1.8
           python tools/check_format.py
+      - name: Studio-only tests (web, device interfaces and verified Pages bundle)
+        if: steps.lane.outputs.name == 'studio'
+        env:
+          CC: clang
+          PYTHONDONTWRITEBYTECODE: '1'
+          PYTHONPATH: tests
+        run: |
+          command -v clang
+          # These fixtures share build/; use the regular sequential unittest
+          # entry point rather than racing the generated pedal-file fixtures.
+          mkdir -p build
+          python -m unittest test_studio_fast_lane test_studio_pages_guard test_studio_verify_live test_fcm_converter test_web_pedal test_pedal_files test_web_store test_ir_files test_package_beta test_pages test_web_flasher test_live_ir_web test_native_nam_web test_web_modules -v
+      - name: Studio browser smoke test (desktop and mobile)
+        if: steps.lane.outputs.name == 'studio'
+        env:
+          PYTHONDONTWRITEBYTECODE: '1'
+        run: |
+          python -m pip install playwright==1.62.0
+          node tools/prepare_pages.mjs --out "$RUNNER_TEMP/frost-studio-smoke"
+          python tools/studio_browser_smoke.py --stage "$RUNNER_TEMP/frost-studio-smoke" --chrome "$(command -v google-chrome)"
       - name: DSP, UI and protocol tests
+        if: steps.lane.outputs.name != 'studio'
         env:
           CC: clang
         run: python -m unittest discover -s tests -v
       - name: Separate-module library
+        if: steps.lane.outputs.name != 'studio'
         run: |
           cmake -S . -B build/host -DCMAKE_C_COMPILER=clang
           cmake --build build/host --parallel 2
