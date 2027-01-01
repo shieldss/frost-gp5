@@ -928,3 +928,5 @@ audio). **Frost Audio** is for music only. It is slower than USB. The pedal keep
 Bluetooth MIDI connection at a time: if **Frost MIDI** is not in the list, disconnect other
 controllers and apps from it.
 Firmware installation still needs a USB cable.
+
+<!-- Studio-only CI smoke fixture; this branch is not merged. -->
