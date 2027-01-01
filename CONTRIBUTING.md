@@ -37,6 +37,24 @@ For a new effect, follow [Build an effect](docs/Build%20effect.MD).
 6. Archive transient test output with tools/clean_build.py and run the source
    hygiene check before handoff.
 
+### Studio-only validation on the personal fork
+
+The fork retains the **Host checks** workflow and its full native, DSP,
+formatting, protocol and module-library checks. A proven Studio-only change
+uses the web, data-converter, device-file, packaging, Pages and real-browser
+smoke checks instead. Unknown diffs, workflow edits, firmware, effect
+catalogs, shared device protocols and substantive storage/converter changes
+always use the full suite. The classifier comes from the merged baseline;
+a version-only cache URL change in a protected JavaScript file does not by
+itself require native tests.
+
+After a successful Host run on the exact current Main merge commit, the fork
+deploys the editor-only site automatically. It skips redundant builds and
+preserves any manually published firmware. Manual Pages dispatch with an
+explicit, verified release tag remains available. A merged pull request is
+still the approval point; this workflow does not merge pull requests,
+publish firmware releases, or flash devices.
+
 Never commit captures, user IR WAVs, firmware binaries, compiler downloads,
 generated model headers, backups or secrets. Fixtures must be synthetic or
 redistributable. Retain attribution when adapting third-party source.

@@ -1,6 +1,11 @@
 name: Web tools (GitHub Pages)
-# Manual deployment: stage web/ and optionally bundle a verified Release asset.
+# Manual deployment can bundle a verified Release asset. Automatic deployment
+# runs only for successful Host checks on a merged PR in this personal fork.
 on:
+  workflow_run:
+    workflows: ["Host checks"]
+    types: [completed]
+    branches: [main]
   workflow_dispatch:
     inputs:
       release_tag:
@@ -10,27 +15,76 @@ on:
         type: string
 permissions:
   contents: read
-  pages: write
-  id-token: write
 concurrency:
   group: pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   check:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.repository == 'shieldss/frost-gp5' &&
+       github.event.workflow_run.conclusion == 'success' &&
+       github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      publish: ${{ steps.scope.outputs.publish }}
+      sha: ${{ steps.scope.outputs.sha }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event_name == 'workflow_run' && github.event.workflow_run.head_sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact validated Main merge
+        id: scope
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          EVENT: ${{ github.event_name }}
+        shell: bash
+        run: |
+          sha="$(git rev-parse HEAD)"
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+          if [ "$EVENT" = workflow_dispatch ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          current="$(git ls-remote origin refs/heads/main | cut -f1)"
+          if [ "$sha" != "$current" ]; then
+            echo "Validated commit is no longer Main; skip stale deployment."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # Do not automatically deploy direct pushes or unmerged PRs.
+          prs="$(gh api "repos/$GH_REPO/commits/$sha/pulls")"
+          if ! jq -e --arg sha "$sha" --arg repo "$GH_REPO" 'any(.[]; .merged_at != null and .merge_commit_sha == $sha and .base.ref == "main" and .base.repo.full_name == $repo)' <<< "$prs" >/dev/null; then
+            echo "No merged Main PR for this commit; manual deployment remains available."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+      # Host checks on the exact Main commit already ran the Pages and
+      # device-file tests. Retain the existing complete manual validation.
       - uses: actions/setup-python@v5
+        if: github.event_name == 'workflow_dispatch'
         with:
           python-version: '3.12'
       - uses: actions/setup-node@v4
+        if: github.event_name == 'workflow_dispatch'
         with:
           node-version: '22'
       - name: Native compiler prerequisites
+        if: github.event_name == 'workflow_dispatch'
         run: sudo apt-get update && sudo apt-get install -y clang
       - name: Source and documentation checks
+        if: github.event_name == 'workflow_dispatch'
         run: python tools/check_repository.py --require-empty-build
       - name: Converter, release and pedal-file checks
+        if: github.event_name == 'workflow_dispatch'
         env:
           CC: clang
           PYTHONDONTWRITEBYTECODE: '1'
@@ -38,12 +92,20 @@ jobs:
         run: python -m unittest test_fcm_converter test_web_pedal test_pedal_files test_web_store test_ir_files test_package_beta test_pages -v
   deploy:
     needs: check
+    if: needs.check.outputs.publish == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ needs.check.outputs.sha }}
+          persist-credentials: false
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -55,9 +117,11 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           RELEASE_TAG: ${{ inputs.release_tag }}
+          EVENT: ${{ github.event_name }}
           TONE3000_CLIENT_ID: ${{ vars.TONE3000_CLIENT_ID }}
         shell: bash
         run: |
+          if [ "$EVENT" = workflow_run ]; then RELEASE_TAG=""; fi
           if [[ "$RELEASE_TAG" =~ ^frost-screen-[0-9]{8}(-[0-9]+)?$ ]]; then
             # The fork's releases: one Frost_GP5_screen_*.bin; stage it under the version it carries.
             gh release download "$RELEASE_TAG" --repo "$GH_REPO" --pattern 'Frost_GP5_*.bin' --pattern SHA256SUMS.txt --dir "$RUNNER_TEMP/fork-release"
@@ -78,9 +142,46 @@ jobs:
           else
             node tools/prepare_pages.mjs --out "$RUNNER_TEMP/frost-pages"
           fi
+      - name: Verify current site and avoid redundant or firmware-replacing automatic deployment
+        id: editor
+        env:
+          EVENT: ${{ github.event_name }}
+        shell: bash
+        run: |
+          if [ "$EVENT" = workflow_dispatch ]; then
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          [ "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)" ]
+          # Automatic deployment is editor-only. Keep a manual firmware
+          # publication intact until a new manual deployment is approved.
+          live="https://shieldss.github.io/frost-gp5"
+          curl -fsS --retry 2 --max-time 20 -H 'Cache-Control: no-cache' "$live/firmware/manifest.json?check=$GITHUB_RUN_ID" > "$RUNNER_TEMP/live-firmware.json"
+          jq -e 'type == "array" and length > 0 and all(.[]; (.file | type) == "string")' "$RUNNER_TEMP/live-firmware.json" >/dev/null
+          if jq -e 'any(.[]; .file != "")' "$RUNNER_TEMP/live-firmware.json" >/dev/null; then
+            echo "Live site includes manually published firmware; preserve it."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          curl -fsS --retry 2 --max-time 20 -H 'Cache-Control: no-cache' "$live/version.json?check=$GITHUB_RUN_ID" > "$RUNNER_TEMP/live-version.json"
+          if jq -e --slurp '.[0] == .[1]' "$RUNNER_TEMP/live-version.json" "$RUNNER_TEMP/frost-pages/version.json" >/dev/null; then
+            echo "Editor build already live; no deployment needed."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "publish=true" >> "$GITHUB_OUTPUT"
       - uses: actions/configure-pages@v5
+        if: steps.editor.outputs.publish == 'true'
       - uses: actions/upload-pages-artifact@v4
+        if: steps.editor.outputs.publish == 'true'
         with:
           path: ${{ runner.temp }}/frost-pages
+      - name: Recheck Main immediately before Pages deployment
+        if: steps.editor.outputs.publish == 'true' && github.event_name == 'workflow_run'
+        run: test "$(git rev-parse HEAD)" = "$(git ls-remote origin refs/heads/main | cut -f1)"
       - id: deployment
+        if: steps.editor.outputs.publish == 'true'
         uses: actions/deploy-pages@v4
+      - name: Verify the published editor asset graph
+        if: steps.editor.outputs.publish == 'true' && github.event_name == 'workflow_run'
+        run: python tools/studio_verify_live.py --stage "$RUNNER_TEMP/frost-pages" --base https://shieldss.github.io/frost-gp5/
