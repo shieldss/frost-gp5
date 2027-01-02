@@ -199,6 +199,9 @@ next to the saved preset title shows its current color. Click it and choose any
 of the 16 named colors to save the display color immediately, without a second
 Save click. It does not change the sound or bypass indicators. Save unsaved
 sound edits first. Older firmware and empty presets do not show the square.
+Saved custom colors fill the current Editor preset title and each corresponding
+row of its preset picker and the Presets page, with automatically contrasting
+text. Default and unsupported colors retain the ordinary styling.
 
 The chain strip shows the pedal's blocks (nine; six with older firmware) in input-to-output order. Click a block
 to select it; the inspector below shows its controls. Left/right keyboard

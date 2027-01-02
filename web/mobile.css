@@ -561,6 +561,14 @@ html[data-palette="poster"]:not([data-tone="dark"]) .blehelp .blehelp-copy butto
   /* ---- Flat: on the Editor the button at the foot says the preset's name, in a size that holds its 16 characters ---- */
   html[data-palette="poster"] #view-live .editor-heading > .studiotitle { display: none !important; }
   html[data-palette="poster"] .mpagebtn[data-preset] .mpname { font-size: min(24px, calc((100vw - 92px) / 14)) !important; white-space: nowrap !important; overflow: hidden !important; text-overflow: ellipsis !important; text-transform: uppercase !important; }
+  /* The Flat phone footer uses the selected preset title instead of the desk heading.
+   * Keep this in the phone layer so its important background beats the ordinary footer. */
+  html[data-palette="poster"].has-current-preset-color:has(#view-live:not([hidden])) .posterfoot > .mpagebtn[data-preset] {
+    background:var(--current-preset-bg) !important; color:var(--current-preset-ink) !important;
+  }
+  html[data-palette="poster"].has-current-preset-color:has(#view-live:not([hidden])) .posterfoot > .mpagebtn[data-preset] :is(.mpname,.mpicon,.mpcaret) {
+    color:var(--current-preset-ink) !important;
+  }
   /* ================= a phone on its side =================
      the same parts in less height: lower bars, the pedals whole, and on the Editor the tools beside the menu's button */
   @media (min-width: 560px) and (max-height: 500px) {

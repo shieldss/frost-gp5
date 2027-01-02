@@ -6,7 +6,7 @@ import { BOARD_COLORS, samePresetRecord } from '../../web/store.js';
 import { DemoStore } from '../../web/demo_store.js';
 const store = new DemoStore(JSON.parse(readFileSync(new URL('../../web/effects.json', import.meta.url))));
 class Element {
-  constructor() { this.dataset = {}; this.attrs = {}; this.style = { setProperty: (k,v) => this.style[k] = v }; this.children = []; this.open = false; }
+  constructor() { this.dataset = {}; this.attrs = {}; this.classes = new Set(); this.classList = {toggle:(k,on)=>on?this.classes.add(k):this.classes.delete(k)}; this.style = { setProperty: (k,v) => this.style[k] = v }; this.children = []; this.open = false; }
   setAttribute(k,v) { this.attrs[k] = v; }
   append(...items) { this.children.push(...items); }
   replaceChildren() { this.children = []; }
@@ -27,14 +27,16 @@ const exclusive=async (what,fn,refresh) => { try { await fn(); await refresh(); 
 const source=readFileSync(new URL('../../web/app.js',import.meta.url),'utf8');
 const start=source.indexOf('function editorColorTarget()'), end=source.indexOf('/** Preview the actual firmware palette',start);
 assert.ok(start>=0&&end>start);
-const context={state,live,lib:{pending:null},$,hx,BOARD_COLORS,samePresetRecord,exclusive,refreshPresets,isBusy:()=>false,toast:m=>messages.push(m),pad2:i=>String(i).padStart(2,'0')};
+const root = new Element();
+const context={document:{documentElement:root},state,live,lib:{pending:null},$,hx,BOARD_COLORS,samePresetRecord,exclusive,refreshPresets,isBusy:()=>false,toast:m=>messages.push(m),pad2:i=>String(i).padStart(2,'0')};
 const render=runInNewContext(source.slice(start,end)+'\nrenderEditorColor;',context);
 const button=$('editor-preset-color'), dialog=$('editor-color-palette'), options=$('editor-color-options');
 render();assert.equal(button.hidden,false);assert.equal(button.disabled,false);
 button.onclick();assert.equal(dialog.open,true);assert.equal(options.children.length,16);assert.equal(options.querySelector().attrs['aria-label'],'Default');
 await options.children[13].onclick();
 assert.equal(dialog.open,false);assert.equal(writes,1);assert.equal(button.attrs['aria-label'],'Preset display color: Purple');
-state.current=1;render();assert.equal(button.attrs['aria-label'],'Preset display color: Default');
+assert.ok(root.classes.has('has-current-preset-color')); assert.equal(root.style['--current-preset-bg'],BOARD_COLORS[13].background);
+state.current=1;render();assert.equal(button.attrs['aria-label'],'Preset display color: Default');assert.equal(root.classes.has('has-current-preset-color'),false);
 state.current=0;render();assert.equal(button.attrs['aria-label'],'Preset display color: Purple');
 button.onclick();await options.children[13].onclick();assert.equal(writes,1); // selecting existing color is a no-op
 button.onclick();state.current=1;render();assert.equal(dialog.open,false);await options.children[3].onclick();assert.equal(writes,1);
@@ -44,3 +46,26 @@ state.dirty=true;render();assert.equal(button.disabled,true);
 state.dirty=false;store.boardColors=false;render();assert.equal(button.hidden,true);
 store.boardColors=true;state.fresh=true;render();assert.equal(button.hidden,true);
 console.log('Editor swatch palette, immediate checked save, current/unsupported/dirty/stale guards passed.');
+
+// List swatches use only confirmed compatible custom colors, never inferred
+// from a preset name, current selection, or an older record.
+const listStart=source.indexOf('function presetListColor('), listEnd=source.indexOf('// Preset picker:',listStart);
+assert.ok(listStart>=0&&listEnd>listStart);
+const list=runInNewContext(source.slice(listStart,listEnd)+'\n({presetListColor,paintPresetRow});',{
+  state,BOARD_COLORS,document:{createElement:()=>new Element()}
+});
+state.store.boardColors=true;
+state.presets=await store.presets();
+const purple=list.presetListColor(state.presets[0]);
+assert.equal(purple.name,'Purple');
+const row=new Element();list.paintPresetRow(row,purple);
+assert.ok(row.classes.has('has-preset-color'));
+assert.equal(row.style['--preset-row-bg'],BOARD_COLORS[13].background);
+assert.equal(row.style['--preset-row-ink'],BOARD_COLORS[13].ink);
+list.paintPresetRow(row,null);
+assert.equal(row.classes.has('has-preset-color'),false);
+for(const p of [null,{},state.presets[1],{boardColor:3,boardColorEligible:false},{boardColor:99,boardColorEligible:true},{boardColor:'3',boardColorEligible:true}])
+  assert.equal(list.presetListColor(p),null);
+state.store.boardColors=false;
+assert.equal(list.presetListColor(state.presets[0]),null);
+console.log('List rows follow saved custom colors and omit default, empty, invalid and unsupported entries.');
