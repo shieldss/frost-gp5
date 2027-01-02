@@ -15,7 +15,8 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA = {
      * 2026-12-28 with its ways back (image 44b6239a, 36,180), plus 2 %. The same chain settles at
      * one of two totals about 6,200 apart, depending on what was loaded before; the budget leaves
      * room for that. EQ-3, EQ-9 and HLPF use provisional emulator-based charges after their
-     * redesign. */
+     * redesign. NOISE (32) and STEPS (110): measured again on 2027-01-02 (image 88c3b137), plus
+     * 2 %: NOISE 9,787 with its gate closed (7,900 open), STEPS 14,475. */
     2900,
     6300,
     13000,
@@ -48,7 +49,7 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA = {
     9500,
     18500,
     25300,
-    7400,
+    10000,
     13500,
     39700,
     26300,
@@ -126,7 +127,7 @@ static const uint32_t frost_load_cost[FROST_EFFECTS] FROST_XDATA = {
     17200,
     16200,
     13100,
-    12100,
+    14800,
     43900,
     58400,
     29500,
