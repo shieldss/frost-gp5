@@ -62,8 +62,9 @@ jobs:
           # entry point rather than racing the generated pedal-file fixtures.
           mkdir -p build
           python -m unittest test_studio_fast_lane test_studio_pages_guard test_studio_verify_live test_fcm_converter test_web_pedal test_pedal_files test_web_store test_ir_files test_package_beta test_pages test_web_flasher test_live_ir_web test_native_nam_web test_web_modules -v
+      # Full-lane transport and catalog changes can also break the editor.
+      # Keep the same real-browser validation on both lanes.
       - name: Studio browser smoke test (desktop and mobile)
-        if: steps.lane.outputs.name == 'studio'
         env:
           PYTHONDONTWRITEBYTECODE: '1'
         run: |

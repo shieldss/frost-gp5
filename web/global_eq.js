@@ -1,6 +1,6 @@
-import { EqView } from './eq_visualizer.js?v=1.21.28';
-import { LiveView } from './live.js?v=1.21.28';
-import { createParametricEqModel } from './parametric_eq.js?v=1.21.28';
+import { EqView } from './eq_visualizer.js?v=1.21.29';
+import { LiveView } from './live.js?v=1.21.29';
+import { createParametricEqModel } from './parametric_eq.js?v=1.21.29';
 
 export const GLOBAL_EQ_COMMAND = 0x24;
 const SHELF_MASKS = [0, 1, 5, 7];
