@@ -1,49 +1,49 @@
 // Frost web: connection, navigation, live editor, AMP models, cabinets, presets, firmware.
 // Device protocols live in pedal.js / store.js / live.js / firmware.js; this file is the page glue.
-import { MidiPedal, PedalFiles, checkRecord, recordLabel, crc32 } from './pedal.js?v=1.21.29';
-import { BlePedal } from './ble.js?v=1.21.29';
-import { Store, groupCache, PRESETS, parsePresetFile, recordCrc, assetName, presetEffectPositions, defaultCopyPositions, copyPresetEffects, samePresetRecord, presetName, editorCopySource, BOARD_COLORS, boardColorInfo } from './store.js?v=1.21.29';
-import { convertIr, readWav, irWav } from './ir.js?v=1.21.29';
-import { LiveView, loadCatalog, useCatalog, isNative, hasCab, formatValue } from './live.js?v=1.21.29';
-import { chainColor } from './color.js?v=1.21.29';
-import { niceName, gearKind } from './gear.js?v=1.21.29';
-import { initFirmware, isBusy } from './firmware.js?v=1.21.29';
-import { SetlistView } from './setlist_view.js?v=1.21.29';
-import { SetlistStore } from './setlist.js?v=1.21.29';
-import { simulatedPedal } from './sim.js?v=1.21.29';
-import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.21.29';
-import { hasEqSuite, isOld, playedBlock, storedOtherwise, wholeCatalog } from './gain_filters.js?v=1.21.29';
-import { storedValuesToHuman } from './stored_units.js?v=1.21.29';
-import { NativeLibrary } from './native/library.js?v=1.21.29';
-import { CAPTURES } from './native/files.js?v=1.21.29';
-import { libraryRoute, fileKind, matchingSlots, useLibraryFile, suggestedSlot } from './model_library.js?v=1.21.29';
-import { startI18n, keepName, translate } from './i18n.js?v=1.21.29';
-import { startSkins } from './skin.js?v=1.21.29';
-import { virtualRig, virtualCabArt, virtualNamArt, AMP_VISUAL_CATALOG, captureProfile } from './virtual_rig.js?v=1.21.29';
-import { startPoster } from './poster.js?v=1.21.29';
-import { isApple, needsSecureAddress, showBluetoothHelp } from './bluetooth_help.js?v=1.21.29';
-import { startPhoneMenu } from './phone_menu.js?v=1.21.29';
-import { startSections } from './phone_sections.js?v=1.21.29';
-import { startPhoneKeyboard } from './phone_keyboard.js?v=1.21.29';
-import { ControllerView, controllerHasWork } from './controller_view.js?v=1.21.29';
-import { LooperView } from './looper_view.js?v=1.21.29';
-import { TunerPedal } from './tuner_view.js?v=1.21.29';
-import { MetronomeView } from './metronome_view.js?v=1.21.29';
-import { UsageView } from './usage_view.js?v=1.21.29';
-import { mountAudioMonitor } from './audio_monitor.js?v=1.21.29';
-import { LevelMeters } from './level_meter.js?v=1.21.29';
-import { afterConnect as reportUsage } from './telemetry.js?v=1.21.29';
-import { tempo, attachPedalTapSender } from './tempo.js?v=1.21.29';
-import { detectFrost, showEqNews } from './onboarding.js?v=1.21.29';
-import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.21.29';
-import { openBugReport } from './bug_report.js?v=1.21.29';
-import { openInputPanel } from './input_panel.js?v=1.21.29';
-import { firmwareVersion } from './telemetry.js?v=1.21.29';
-import { validatePresetChain } from './dsp_cost.js?v=1.21.29';
-import { initPwa } from './pwa.js?v=1.21.29';
-import { GlobalEqView } from './global_eq.js?v=1.21.29';
+import { MidiPedal, PedalFiles, checkRecord, recordLabel, crc32 } from './pedal.js?v=1.21.30';
+import { BlePedal } from './ble.js?v=1.21.30';
+import { Store, groupCache, PRESETS, parsePresetFile, recordCrc, assetName, presetEffectPositions, defaultCopyPositions, copyPresetEffects, samePresetRecord, presetName, editorCopySource, BOARD_COLORS, boardColorInfo } from './store.js?v=1.21.30';
+import { convertIr, readWav, irWav } from './ir.js?v=1.21.30';
+import { LiveView, loadCatalog, useCatalog, isNative, hasCab, formatValue } from './live.js?v=1.21.30';
+import { chainColor } from './color.js?v=1.21.30';
+import { niceName, gearKind } from './gear.js?v=1.21.30';
+import { initFirmware, isBusy } from './firmware.js?v=1.21.30';
+import { SetlistView } from './setlist_view.js?v=1.21.30';
+import { SetlistStore } from './setlist.js?v=1.21.30';
+import { simulatedPedal } from './sim.js?v=1.21.30';
+import { DemoStore, readPresetRecord, buildPresetRecord } from './demo_store.js?v=1.21.30';
+import { hasEqSuite, isOld, playedBlock, storedOtherwise, wholeCatalog } from './gain_filters.js?v=1.21.30';
+import { storedValuesToHuman } from './stored_units.js?v=1.21.30';
+import { NativeLibrary } from './native/library.js?v=1.21.30';
+import { CAPTURES } from './native/files.js?v=1.21.30';
+import { libraryRoute, fileKind, matchingSlots, useLibraryFile, suggestedSlot } from './model_library.js?v=1.21.30';
+import { startI18n, keepName, translate } from './i18n.js?v=1.21.30';
+import { startSkins } from './skin.js?v=1.21.30';
+import { virtualRig, virtualCabArt, virtualNamArt, AMP_VISUAL_CATALOG, captureProfile } from './virtual_rig.js?v=1.21.30';
+import { startPoster } from './poster.js?v=1.21.30';
+import { isApple, needsSecureAddress, showBluetoothHelp } from './bluetooth_help.js?v=1.21.30';
+import { startPhoneMenu } from './phone_menu.js?v=1.21.30';
+import { startSections } from './phone_sections.js?v=1.21.30';
+import { startPhoneKeyboard } from './phone_keyboard.js?v=1.21.30';
+import { ControllerView, controllerHasWork } from './controller_view.js?v=1.21.30';
+import { LooperView } from './looper_view.js?v=1.21.30';
+import { TunerPedal } from './tuner_view.js?v=1.21.30';
+import { MetronomeView } from './metronome_view.js?v=1.21.30';
+import { UsageView } from './usage_view.js?v=1.21.30';
+import { mountAudioMonitor } from './audio_monitor.js?v=1.21.30';
+import { LevelMeters } from './level_meter.js?v=1.21.30';
+import { afterConnect as reportUsage } from './telemetry.js?v=1.21.30';
+import { tempo, attachPedalTapSender } from './tempo.js?v=1.21.30';
+import { detectFrost, showEqNews } from './onboarding.js?v=1.21.30';
+import { startDiagnostics, openDiagnostic } from './diagnostic.js?v=1.21.30';
+import { openBugReport } from './bug_report.js?v=1.21.30';
+import { openInputPanel } from './input_panel.js?v=1.21.30';
+import { firmwareVersion } from './telemetry.js?v=1.21.30';
+import { validatePresetChain } from './dsp_cost.js?v=1.21.30';
+import { initPwa } from './pwa.js?v=1.21.30';
+import { GlobalEqView } from './global_eq.js?v=1.21.30';
 
-export const VERSION = '1.21.29';
+export const VERSION = '1.21.30';
 const $ = id => document.getElementById(id);
 const pad2 = i => String(i).padStart(2, '0');
 const state = {
@@ -319,7 +319,7 @@ const looper = new LooperView($('looper'), {
   feet: () => controller?.feet() || null,
 });
 const metronome = new MetronomeView($('metronome'), { toast: (text, kind) => toast(text, kind) });
-import('./di_player.js?v=1.21.29').then(m => m.mountDiPlayer($('di-player'), { toast: (text, kind) => toast(text, kind) })).catch(() => { $('di-player').hidden = true; });
+import('./di_player.js?v=1.21.30').then(m => m.mountDiPlayer($('di-player'), { toast: (text, kind) => toast(text, kind) })).catch(() => { $('di-player').hidden = true; });
 // The one global tempo, tapped to the pedal when the "Send to pedal" option is on: on the pedal's own
 // already-open MIDI output (the same one the editor and controller use, never a second connection), and
 // only while a real pedal is connected -- in the demo (or with nothing connected) getOutput() is null and
@@ -805,7 +805,7 @@ $('amp-name').oninput = () => { $('amp-name').value = $('amp-name').value.replac
  *  { record, quality }; state.stopConversion() rejects it with an error marked cancelled. */
 function convertNam(nam, name, { progress = () => {}, info = () => {} } = {}) {
   const workers = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 4) - 1));
-  const w = new Worker(new URL('./convert_worker.js?v=1.21.29', import.meta.url), { type: 'module' });
+  const w = new Worker(new URL('./convert_worker.js?v=1.21.30', import.meta.url), { type: 'module' });
   const t = state.train, trainAudio = t ? { x: Float32Array.from(t.x), rate: t.rate } : null;
   const cabIr = state.bakeCab ? Float32Array.from(state.bakeCab.h) : null;
   return new Promise((resolve, reject) => {
@@ -1125,7 +1125,7 @@ function processCab() {
 async function cabLevel(cab) {
   const out = $('cab-level'); out.hidden = true;
   if (!$('cab-autolevel').checked || !cab) return;
-  const { irLoudness, suggestVol } = await import('./level_match.js?v=1.21.29');
+  const { irLoudness, suggestVol } = await import('./level_match.js?v=1.21.30');
   if (state.cab !== cab) return;
   const s = suggestVol(irLoudness(cab.h)), db = `${s.offsetDb >= 0 ? '+' : ''}${s.offsetDb.toFixed(1)}`;
   out.textContent = s.clamped ? `Auto-level: this cabinet plays ${db} dB from the common level, more than the CAB block VOL can make up. Set VOL to ${s.vol} to come closest.`
@@ -1156,7 +1156,7 @@ $('cab-write').onclick = async () => {
 // then handed to the cabinet import above as a 32-bit float WAV, so it is converted and written like any other file.
 const blendIr = { a: null, b: null };
 let blendTimer = 0, blendName = '';
-const blendModule = () => import('./ir_blend.js?v=1.21.29');
+const blendModule = () => import('./ir_blend.js?v=1.21.30');
 const blendNum = (id, lo, hi) => { const v = Number($(id).value); return Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : 0; };
 function blendOptions() {
   return { mix: blendNum('blend-mix', 0, 100), invertB: $('blend-invert').checked, delayMs: blendNum('blend-delay', -20, 20),
@@ -1204,13 +1204,13 @@ let tone3000Dialog = null;
 async function tone3000Pick(kind) {
   if (state.op || isBusy() || state.worker) { toast('Finish the current operation before browsing TONE3000.', 'bad'); return; }
   try {
-    const { openToneBrowser } = await import('./tone3000_browser.js?v=1.21.29');
+    const { openToneBrowser } = await import('./tone3000_browser.js?v=1.21.30');
     // Keep a target captured by Add model/cabinet in the Editor. Opening
     // the browser does not change presets, slots or the connected pedal.
     const store = state.store, blocked = () => !!state.op || isBusy() || !!state.worker || store !== state.store;
     const dialog = openToneBrowser({kind, isBlocked:blocked, importFile:async (file,tone) => {
       if (blocked()) return false;
-      const {credit} = await import('./tone3000.js?v=1.21.29');
+      const {credit} = await import('./tone3000.js?v=1.21.30');
       const note = $(`${libraryPrefix(kind)}-tone3000-note`);
       if (kind === 'amps' && !nativeStore() && (state.nam || state.record) && !queue.length) {
         if (!await ask('Replace the pending model import?', 'The current untransferred model will be replaced. Stored models and presets are not changed.', 'Replace pending import')) return false;
@@ -1261,7 +1261,7 @@ const leveledRecords = new WeakMap();
 async function outRecord(r) {
   if (!$('amp-autolevel').checked) return r;
   if (!leveledRecords.has(r)) {
-    const { levelMatchFcm } = await import('./level_match.js?v=1.21.29');
+    const { levelMatchFcm } = await import('./level_match.js?v=1.21.30');
     try { leveledRecords.set(r, levelMatchFcm(r)); } catch { leveledRecords.set(r, { record: r, applied: false }); }
   }
   return leveledRecords.get(r).record;
