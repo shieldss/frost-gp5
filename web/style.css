@@ -1771,6 +1771,55 @@ button.presetnavname:disabled { cursor:default; opacity:.6; }
 }
 
 
+/* Saved colors stay visible on the Editor dropdown, including keyboard
+ * selection and hover. Normal empty/default slots keep the skin styling. */
+#preset-nav #preset-pick #preset-pick-list li.has-preset-color {
+  background:var(--preset-row-bg) !important; color:var(--preset-row-ink) !important;
+  border-radius:6px;
+}
+#preset-nav #preset-pick #preset-pick-list li.has-preset-color :is(.picknum,.pickname,.pickmark) {
+  color:var(--preset-row-ink) !important;
+}
+#preset-nav #preset-pick #preset-pick-list li.has-preset-color:is(:hover,.active,.current) {
+  outline:2px solid var(--preset-row-ink); outline-offset:-2px;
+}
+/* The actual current preset title is colored in all skins. On Flat phones
+ * the preset name lives in the bottom menu button, not the desktop headline. */
+html.has-current-preset-color:has(#view-live:not([hidden])) :is(#preset-nav-open,#studio-preset-title,.posterfoot > .mpagebtn[data-preset]) {
+  background:var(--current-preset-bg) !important; color:var(--current-preset-ink) !important;
+}
+html.has-current-preset-color:has(#view-live:not([hidden])) :is(#preset-nav-open,#studio-preset-title,.posterfoot > .mpagebtn[data-preset]) :is(.presetnum,.presetnavcaption,.presetcaret,.stname,.stnum,.posterarrow,.mpname,.mpicon,.mpcaret) {
+  color:var(--current-preset-ink) !important;
+}
+html.has-current-preset-color #preset-nav-open :is(.presetnum,.presetcaret) { background:transparent; border-color:var(--current-preset-ink); }
+html.has-current-preset-color:has(#view-live:not([hidden])) #studio-preset-title { border-radius:10px; padding-inline:10px; }
+html.has-current-preset-color #studio-preset-title .stnum { box-shadow:0 0 0 2px var(--current-preset-ink); }
+html.has-current-preset-color #studio-preset-title .posterarrow:hover { background:color-mix(in srgb,var(--current-preset-ink) 15%,transparent); }
+html.has-current-preset-color #studio-preset-title .posterarrow:focus-visible { outline-color:var(--current-preset-ink); }
+/* A saved custom color wins over each skin's ordinary row and hover fills.
+ * The firmware palette supplies an accessible matching foreground. */
+#view-presets .libtable tr.has-preset-color > td {
+  background:var(--preset-row-bg) !important; color:var(--preset-row-ink) !important;
+  border-bottom-color:color-mix(in srgb,var(--preset-row-ink) 30%,transparent) !important;
+}
+#view-presets .libtable tr.has-preset-color :is(.c-slot,.ampname,.libactive,.libfrom) {
+  color:var(--preset-row-ink) !important; opacity:1;
+}
+#view-presets .libtable tr.has-preset-color:hover { outline:1px solid var(--preset-row-ink); outline-offset:-1px; }
+#view-presets .libtable tr.has-preset-color:is(.sel,.checked,:focus-visible) { outline:2px solid var(--preset-row-ink); outline-offset:-2px; }
+#view-presets .libtable tr.has-preset-color .libactive::before { background:var(--preset-row-ink); box-shadow:none; }
+#view-presets .libtable tr.has-preset-color .libcheck i { border-color:var(--preset-row-ink) !important; background:transparent !important; }
+#view-presets .libtable tr.has-preset-color .libcheck input:is(:checked,:indeterminate) + i { background:var(--preset-row-ink) !important; }
+#view-presets .libtable tr.has-preset-color .libcheck input:checked + i::after { border-color:var(--preset-row-bg); }
+#view-presets .libtable tr.has-preset-color .libcheck input:indeterminate + i::after { background:var(--preset-row-bg); }
+#view-presets .libtable tr.has-preset-color .libcheck input:focus-visible + i { outline-color:var(--preset-row-ink); }
+#view-presets .libtable tr.has-preset-color .libchain .sq:not(.off):not(.empty):not(.unknown) { box-shadow:inset 0 0 0 1px #0006; }
+#view-presets .libtable tr.has-preset-color .libchain :is(.empty,.unknown) { box-shadow:inset 0 0 0 1px var(--preset-row-ink); background:transparent; opacity:.45; }
+@media (max-width:380px) {
+  #view-presets .libtable .libchain { gap:2px; }
+  #view-presets .libtable .libchain .sq { width:9px;height:9px;border-radius:2px; }
+}
+
 /* Saved pedalboard display color: compact title swatch, named accessible choices. */
 .preset-color-swatch { display:grid; place-items:center; flex:none; align-self:center; width:44px; height:44px; padding:8px; border:1px solid var(--stroke2); border-radius:9px; color:var(--txt); background:var(--surface); cursor:pointer; }
 .preset-color-swatch[hidden], .preset-color-swatch.not-editor { display:none; }
